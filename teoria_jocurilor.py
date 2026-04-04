@@ -92,7 +92,52 @@ def verificare_echilibru_pur(Q):
     epsilon = 1e-8
     if abs(V1 - V2) < epsilon:
         print(f"\n  [V] V1 = V2 = {round(V1,4)} => PUNCT DE ECHILIBRU PUR")
-        print(f"      Jocul are solutie din strategii pure / initiale.")
+
+        # Gasim toate perechile (i, j) cu q_ij = V (punct de sa)
+        puncte_sa = [(i, j) for i in range(m) for j in range(n)
+                     if abs(Q[i, j] - V1) < epsilon
+                     and abs(alpha[i] - V1) < epsilon
+                     and abs(beta[j] - V1) < epsilon]
+
+        print(f"\n  Strategiile optime sunt strategii PURE:")
+        for (i, j) in puncte_sa:
+            print(f"    Punct de sa: (a{i+1}, b{j+1}),  q_{{a{i+1},b{j+1}}} = {round(Q[i,j],4)}")
+
+        print(f"\n  Valoarea jocului: V = {round(V1,4)}")
+
+        # Strategia optima A: x_i = 1 pt randurile care realizeaza V1, 0 restul
+        x_opt = [0] * m
+        for (i, j) in puncte_sa:
+            x_opt[i] = 1
+        # normalizam daca mai multe randuri
+        nr_a = sum(x_opt)
+        x_opt_norm = [round(v / nr_a, 6) for v in x_opt]
+        print(f"\n  Strategia optima A (MIN):")
+        x_str = ", ".join(f"x{i+1}={x_opt_norm[i]}" for i in range(m))
+        print(f"    x_opt = ({x_str})")
+        for i in range(m):
+            if x_opt_norm[i] > 0:
+                print(f"    => Jucatorul A adopta strategia a{i+1} cu probabilitatea"
+                      f" x{i+1}={x_opt_norm[i]} ({round(x_opt_norm[i]*100,1)}%)")
+            else:
+                print(f"       (nu adopta strategia a{i+1}, x{i+1}=0)")
+
+        # Strategia optima B: y_j = 1 pt coloanele care realizeaza V2, 0 restul
+        y_opt = [0] * n
+        for (i, j) in puncte_sa:
+            y_opt[j] = 1
+        nr_b = sum(y_opt)
+        y_opt_norm = [round(v / nr_b, 6) for v in y_opt]
+        print(f"\n  Strategia optima B (MAX):")
+        y_str = ", ".join(f"y{j+1}={y_opt_norm[j]}" for j in range(n))
+        print(f"    y_opt = ({y_str})")
+        for j in range(n):
+            if y_opt_norm[j] > 0:
+                print(f"    => Jucatorul B adopta strategia b{j+1} cu probabilitatea"
+                      f" y{j+1}={y_opt_norm[j]} ({round(y_opt_norm[j]*100,1)}%)")
+            else:
+                print(f"       (nu adopta strategia b{j+1}, y{j+1}=0)")
+
         return True, V1
     else:
         print(f"\n  [!] V1 < V2 ({round(V1,4)} < {round(V2,4)}) => NU exista punct de echilibru pur.")
@@ -217,17 +262,39 @@ def calcul_solutie_joc(y_B, g_max, x_A_din_delta, f_min, Q, m, n):
 
     # Verificare
     print(f"\n  VERIFICARE:")
-    suma_x = sum(x_opt)
-    suma_y = sum(y_opt)
-    print(f"    sum(x_opt) = {round(suma_x, 6)} {'[V]' if abs(suma_x - 1) < 1e-4 else '[!]'}")
-    print(f"    sum(y_opt) = {round(suma_y, 6)} {'[V]' if abs(suma_y - 1) < 1e-4 else '[!]'}")
 
-    # Verificare V = x_opt * Q * y_opt
+    # Suma probabilitati A
+    suma_x = sum(x_opt)
+    termeni_x = " + ".join(str(round(v, 6)) for v in x_opt)
+    print(f"    sum(x_opt) = {termeni_x} = {round(suma_x, 6)} {'[V]' if abs(suma_x - 1) < 1e-4 else '[!]'}")
+
+    # Suma probabilitati B
+    suma_y = sum(y_opt)
+    termeni_y = " + ".join(str(round(v, 6)) for v in y_opt)
+    print(f"    sum(y_opt) = {termeni_y} = {round(suma_y, 6)} {'[V]' if abs(suma_y - 1) < 1e-4 else '[!]'}")
+
+    # Verificare V = x_opt * Q * y_opt cu afisare detaliata
     Q_arr = np.array(Q, dtype=float)
     x_vec = np.array(x_opt)
     y_vec = np.array(y_opt)
-    V_verificat = float(x_vec @ Q_arr @ y_vec)
-    print(f"    V = x_opt * Q * y_opt = {round(V_verificat, 6)} {'[V]' if abs(V_verificat - V) < 1e-4 else '[!]'}")
+
+    # Pasul 1: q = Q * y_opt  (vector coloana m x 1)
+    q_vec = Q_arr @ y_vec
+    print(f"\n    Calcul V = x_opt * Q * y_opt:")
+    print(f"    Pasul 1: Q * y_opt =")
+    for i in range(m):
+        termeni_rand = " + ".join(
+            f"{Q_arr[i,j]:g}*{round(y_opt[j],6)}" for j in range(n)
+        )
+        print(f"      rand a{i+1}: {termeni_rand} = {round(q_vec[i], 6)}")
+
+    # Pasul 2: V = x_opt * q
+    V_verificat = float(x_vec @ q_vec)
+    termeni_final = " + ".join(
+        f"{round(x_opt[i],6)}*{round(q_vec[i],6)}" for i in range(m)
+    )
+    print(f"    Pasul 2: x_opt * (Q*y_opt) = {termeni_final}")
+    print(f"           = {round(V_verificat, 6)} {'[V]' if abs(V_verificat - V) < 1e-4 else '[!]'}")
 
     return V, x_opt, y_opt
 
@@ -256,7 +323,7 @@ def rezolva_joc(Q_input, nume_joc=""):
     print(f"  Matricea jocului Q ({m}x{n}):")
     print("="*60)
     for i in range(m):
-        print(f"    a{i+1}: {list(Q[i])}")
+        print(f"    a{i+1}: {[float(v) for v in Q[i]]}")
 
     # =========================================================================
     # PAS 1
@@ -264,8 +331,32 @@ def rezolva_joc(Q_input, nume_joc=""):
     are_echilibru, val = verificare_echilibru_pur(Q)
 
     if are_echilibru:
-        print(f"\n  Jocul are punct de echilibru pur cu V = {val}.")
-        return val, None, None
+        V = val
+        # Reconstruim x_opt si y_opt din rezultatul verificarii
+        # (sunt deja calculate in verificare_echilibru_pur si afisate acolo)
+        # Le recalculam pentru return consistent
+        epsilon = 1e-8
+        alpha = [min(Q[i, :]) for i in range(m)]
+        beta  = [max(Q[:, j]) for j in range(n)]
+        puncte_sa = [(i, j) for i in range(m) for j in range(n)
+                     if abs(Q[i, j] - V) < epsilon
+                     and abs(alpha[i] - V) < epsilon
+                     and abs(beta[j] - V) < epsilon]
+        x_flags = [0] * m
+        y_flags = [0] * n
+        for (i, j) in puncte_sa:
+            x_flags[i] = 1
+            y_flags[j] = 1
+        nr_a = max(sum(x_flags), 1)
+        nr_b = max(sum(y_flags), 1)
+        x_opt = [round(v / nr_a, 6) for v in x_flags]
+        y_opt = [round(v / nr_b, 6) for v in y_flags]
+
+        print(f"\n  Solutia jocului (echilibru pur):")
+        print(f"    x_A = ({', '.join(f'x{i+1}={x_opt[i]}' for i in range(m))})")
+        print(f"    y_B = ({', '.join(f'y{j+1}={y_opt[j]}' for j in range(n))})")
+        print(f"    V   = {round(V, 6)}")
+        return V, x_opt, y_opt
 
     # =========================================================================
     # PAS 2 — PLB (MAX)

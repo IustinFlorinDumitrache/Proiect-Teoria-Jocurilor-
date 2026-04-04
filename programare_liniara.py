@@ -156,7 +156,7 @@ def criteriu_intrare_baza(delta, c, optim, A=None, b=None):
     return max(indici_c)
 
 
-def criteriu_iesire_baza(A, termeni_liberi, index_intrare, indici_baza, x_names=None, z_names=None):
+def criteriu_iesire_baza(A, termeni_liberi, index_intrare, indici_baza, x_names=None, z_names=None, prefer_indice_maxim=False):
     """
     C_up_B: returneaza randul r al variabilei care iese din baza.
 
@@ -198,7 +198,7 @@ def criteriu_iesire_baza(A, termeni_liberi, index_intrare, indici_baza, x_names=
 
     # -------------------------------------------------------------------------
     # -------------------------------------------------------------------------
-    # DEPARTAJARE la egalitate Theta:
+    # DEPARTAJARE la egalitate Theta (conventie foaie):
     #
     # Cu artificiale in baza -> indice MAXIM (eliminare rapida artificiale)
     # Fara artificiale       -> Charnes (previne ciclarea, cf. foaie)
@@ -212,6 +212,12 @@ def criteriu_iesire_baza(A, termeni_liberi, index_intrare, indici_baza, x_names=
     if are_artificiale_in_baza:
         castigator = max(egali, key=lambda i: indici_baza[i])
         print(f"\n  [DEPARTAJARE] Theta_min={round(theta_min,4)}, artificiale in baza."
+              f" Iese a{indici_baza[castigator]+1} (indice maxim).")
+        return castigator
+
+    if prefer_indice_maxim and abs(theta_min) > epsilon:
+        castigator = max(egali, key=lambda i: indici_baza[i])
+        print(f"\n  [DEPARTAJARE] Theta_min={round(theta_min,4)} > 0, egalitate."
               f" Iese a{indici_baza[castigator]+1} (indice maxim).")
         return castigator
 
@@ -239,7 +245,7 @@ def criteriu_iesire_baza(A, termeni_liberi, index_intrare, indici_baza, x_names=
                   f" -> elim {eliminati} -> raman {ramasi}")
             candidati = candidati_noi
 
-    castigator = candidati[0]
+    castigator = max(candidati, key=lambda i: indici_baza[i])
     print(f"  [CHARNES] => Iese din baza: a{indici_baza[castigator]+1} "
           f"(randul {castigator+1})")
     return castigator
@@ -512,7 +518,7 @@ def _exploreaza_ramura_om(A_stop, b_stop, c, indici_baza_stop, j_in,
 
 
 def simplex_primal(A_start, b_start, c_obiectiv, optim, x_names=None, n_orig=None,
-                   A_vechi_ext=None, b_initial=None, z_names=None, exploreaza_om=True):
+                   A_vechi_ext=None, b_initial=None, z_names=None, exploreaza_om=True, prefer_indice_maxim=False):
     """
     -----------------------------------------------------------------------
     PAS 3 — ASP: Algoritmul Simplex Primal (iteratii I_0, I_1, I_2, ...)
@@ -668,7 +674,7 @@ def simplex_primal(A_start, b_start, c_obiectiv, optim, x_names=None, n_orig=Non
             j_in = criteriu_intrare_baza(delta, c, optim, A=A, b=b)
 
         # --- C_up_B
-        i_out = criteriu_iesire_baza(A, b, j_in, indici_baza, x_names=x_names, z_names=z_names)
+        i_out = criteriu_iesire_baza(A, b, j_in, indici_baza, x_names=x_names, z_names=z_names, prefer_indice_maxim=prefer_indice_maxim)
         if i_out is None:
             print("[!] Coloana pivot nu are elemente pozitive  ->  Optim Infinit.")
             return None, None, None, None
